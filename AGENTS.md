@@ -14,7 +14,7 @@ The Second Final Project brief calls for an independent, original classroom game
 
 ## Data and access
 
-Better Auth manages user, account, session, verification and rate-limit tables. PostgreSQL migrations in `db/` define quizzes (teacher FK), questions (quiz FK, ordered slide and choices), game_sessions (teacher FK and optional quiz FK, immutable slide snapshot and runtime phase), participants (game FK and hashed browser token), responses (composite participant/game FK, unique question response and awarded points), and request_limits. Results derive from persisted responses and participant records. App routes use parameterized SQL and check teacher ownership or the participant's scoped cookie. Do not provide browser database access or grant these tables to public roles.
+Better Auth manages user, account, session, verification and rate-limit tables. PostgreSQL migrations in `db/` define quizzes (teacher FK), questions (quiz FK, ordered slide and choices), game_sessions (teacher FK and optional quiz FK, immutable slide snapshot and runtime phase), participants (game FK and hashed browser token), responses (composite participant/game FK, unique question response and awarded points), pdf_slide_pages (teacher FK and rendered JPEG), and request_limits. PDF page images are authorized for the teacher who uploaded them and for viewers of the current game slide. Results derive from persisted responses and participant records. App routes use parameterized SQL and check teacher ownership or the participant's scoped cookie. Do not provide browser database access or grant these tables to public roles.
 
 ## Structure and standards
 

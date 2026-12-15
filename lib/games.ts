@@ -3,7 +3,8 @@ import type { PoolClient } from 'pg';
 import { database, transaction } from './db';
 import { Problem } from './http';
 import type { Answer, History, HostAction, Phase, Rank, Report, Slide, Theme, View } from './model';
-import { quizProblem } from './model';
+import { pdfPageReference, quizProblem } from './model';
+import { readPdfPage } from './pdf-pages';
 import { readQuiz } from './quizzes';
 import { gameCode, grade, leaderboard, phaseAt, publicSlide } from './rules';
 
@@ -197,6 +198,19 @@ function tally(slide: Slide, answers: StoredResponse[]) {
     if (Array.isArray(answer)) for (const choice of answer) counts[choice]++;
   }
   return counts;
+}
+
+export async function gamePdfPage(id: string, pageId: string, viewer: Viewer) {
+  return transaction(async (client) => {
+    const game = 'owner' in viewer
+      ? await ownedGame(client, id, viewer.owner)
+      : await playerGame(client, id, viewer.token);
+    if (['lobby', 'leaderboard', 'finished'].includes(game.phase) ||
+        game.slides[game.position]?.image !== pdfPageReference(pageId)) {
+      throw new Problem(404, 'This PDF page is unavailable.');
+    }
+    return readPdfPage(game.owner_id, pageId, client);
+  });
 }
 
 export async function snapshot(id: string, viewer: Viewer): Promise<View> {

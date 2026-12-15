@@ -75,6 +75,7 @@ test('teacher account validation, login, autosave, reorder and library managemen
   await page.getByLabel('Confirm password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Classroom library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible();
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL('/');
   await page.goto('/account/login');
@@ -197,4 +198,76 @@ test('parallel games and permission boundaries keep quizzes and players isolated
   await expect.poll(async () => (await student.request.get(`${api}/play/${first.game.id}`)).status()).toBe(404);
   await student.close();
   await otherContext.close();
+});
+
+function twoPagePdf() {
+  const stream = (color: string) => {
+    const drawing = `${color} rg\n0 0 200 100 re f\n`;
+    return `<< /Length ${drawing.length} >>\nstream\n${drawing}endstream`;
+  };
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 5 0 R >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 6 0 R >>',
+    stream('1 0 0'),
+    stream('0 0 1'),
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const start = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return start;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
+test('teacher can choose a PDF page and show the saved page to students', async ({ browser, page }) => {
+  await signup(page);
+  await page.getByRole('button', { name: 'New quiz' }).click();
+  await page.getByRole('button', { name: 'Add your first slide' }).click();
+  await page.getByLabel('Slide type').selectOption('info');
+  await page.getByLabel('Slide title').fill('From the handout');
+  await page.getByLabel('Upload PDF for slide image').setInputFiles({
+    name: 'handout.pdf', mimeType: 'application/pdf', buffer: twoPagePdf(),
+  });
+  await expect(page.getByRole('img', { name: 'Preview of PDF page 1' })).toBeVisible();
+  await page.getByLabel(/PDF page \(1/).fill('2');
+  await expect(page.getByRole('img', { name: 'Preview of PDF page 2' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use PDF page' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'PDF page added to the slide.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'All changes saved' })).toBeVisible();
+  await page.reload();
+  const attached = page.getByRole('img', { name: 'Current slide image' });
+  await expect(attached).toBeVisible();
+  const editorImage = await attached.getAttribute('src');
+  const teacherImageResponse = await page.request.get(editorImage!);
+  expect(teacherImageResponse.headers()['content-type']).toContain('image/jpeg');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'PDF page for From the handout' })).toBeVisible();
+  await page.getByRole('button', { name: 'Host game' }).click();
+
+  const code = await page.getByTestId('game-code').innerText();
+  const studentContext = await browser.newContext({ baseURL: origin });
+  const student = await studentContext.newPage();
+  expect((await student.request.get(editorImage!)).status()).toBe(401);
+  await join(student, code, 'Handout reader');
+  await page.getByRole('button', { name: 'Start game' }).click();
+  const displayed = student.getByRole('img', { name: 'PDF page for From the handout' });
+  await expect(displayed).toBeVisible({ timeout: 2500 });
+  const color = await displayed.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(element, 0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data];
+  });
+  expect(color[2]).toBeGreaterThan(240);
+  expect(color[0]).toBeLessThan(15);
+  await studentContext.close();
 });

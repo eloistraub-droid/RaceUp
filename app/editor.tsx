@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { freshSlide, quizProblem, questionTypes, themes, typeLabels, type Quiz, type Slide } from '../lib/model';
 import { Alert, api, message, request, Shell } from './common';
 import { DisplayChoices, SlideContent } from './game-display';
+import { PdfSlideImage } from './pdf-slide-image';
 
 export function Editor({ id }: { id: string }) {
   const router = useRouter();
@@ -77,7 +78,16 @@ export function Editor({ id }: { id: string }) {
   }
   function change(values: Partial<Slide>) {
     const current = state.current.quiz;
-    if (current) revise({ draft: true, slides: current.slides.map((item) => item.id === active ? { ...item, ...values } : item) });
+    if (current?.slides.some((item) => item.id === active)) revise({ draft: true, slides: current.slides.map((item) => item.id === active ? { ...item, ...values } : item) });
+  }
+  async function uploadPdfPage(jpeg: Blob) {
+    setBusy(true);
+    try {
+      const result = await fetch(api + '/pdf-pages', { method: 'POST', body: jpeg });
+      const body = await result.json();
+      if (!result.ok) throw new Error(body.message ?? 'The PDF page could not be saved.');
+      change({ image: body.image });
+    } finally { setBusy(false); }
   }
   function add(type: Slide['type'] = 'choice') {
     const current = state.current.quiz;
@@ -117,7 +127,7 @@ export function Editor({ id }: { id: string }) {
   return <Shell nav={<button className="button small outline" disabled={busy} onClick={() => act(async () => { await flush(); router.push('/teacher'); })}>Back to library</button>}>
     <section className="wrap page-space">
       <div className="section-heading"><div><p className="eyebrow">Quiz editor</p><h1>{quiz?.title || 'Edit quiz'}</h1><p className="muted" role="status">{status}</p></div>
-        {quiz && <div className="actions"><button className="button outline" disabled={!slide} onClick={() => setPreview(!preview)}>{preview ? 'Close preview' : 'Preview'}</button>
+        {quiz && <div className="actions"><button className="button outline" disabled={!slide || busy} onClick={() => setPreview(!preview)}>{preview ? 'Close preview' : 'Preview'}</button>
           <button className="button outline" disabled={busy} onClick={() => publish(false)}>Publish</button>
           <button className="button primary" disabled={busy} onClick={() => publish(true)}>Host game</button></div>}
       </div>
@@ -204,7 +214,7 @@ export function Editor({ id }: { id: string }) {
                 <label className="check"><input type="checkbox" checked={slide.liveResults} onChange={(event) => change({ liveResults: event.target.checked })} /> Show students live results</label></div>}
               {slide.type !== 'info' && <label><span>Answer explanation</span><textarea maxLength={1200} value={slide.explanation} onChange={(event) => change({ explanation: event.target.value })} /></label>}
               <div className="field-pair">
-                <label><span>Image URL (HTTPS)</span><input type="url" maxLength={1200} value={slide.image} onChange={(event) => change({ image: event.target.value })} /></label>
+                <PdfSlideImage key={slide.id} image={slide.image} busy={busy} onUpload={uploadPdfPage} onRemove={() => change({ image: '' })} />
                 <div><label><span>Slide background</span><input type="color" value={slide.accent || '#6c52d2'} onChange={(event) => change({ accent: event.target.value })} /></label>
                   {slide.accent && <button className="button small outline" onClick={() => change({ accent: '' })}>Use theme color</button>}</div>
               </div>

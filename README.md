@@ -11,7 +11,7 @@ RaceUp is a live classroom competition app. Teachers build and host quizzes, pol
 - Teacher sign-up, login, remember me, logout, and password reset email.
 - Private quiz library, drafts, search, duplication, autosave, slide ordering, and presentation preview.
 - Multiple choice, true/false, short answer, multiple select, polls, and informational slides.
-- Original RaceUp logo, three competition themes, custom slide colors, image links, light and dark mode, and reduced-motion support.
+- Original RaceUp logo, three competition themes, custom slide colors, PDF page images, light and dark mode, and reduced-motion support.
 - Lobby with QR code and nickname moderation, teacher-controlled progression, timed questions, and student reconnection.
 - Live charts, optional speed bonuses, animated final standings, and saved reports with individual performance and anonymized poll reporting.
 

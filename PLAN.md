@@ -27,6 +27,7 @@ The database constraints and transactional route logic enforce ownership, safe g
 - `game_sessions` references its teacher and optionally the original quiz. It stores the immutable slide snapshot, unique active join code, current phase, timer data, and timestamps.
 - `participants` references a game and stores a display nickname, hashed cookie token, and presence timestamp.
 - `responses` references both the game and its participant, using the game, participant, and snapshot question ID as a unique primary key. These durable records drive rankings, response detail and charts.
+- `pdf_slide_pages` stores teacher-owned JPEGs of PDF pages rendered in the editor. Quizzes and game snapshots keep page references. The student image route checks the participant session and current slide before returning the JPEG.
 - `request_limits` stores throttling counters. Application-level access checks scope teacher and student requests; these tables grant no public database privileges.
 
 ## Live communication

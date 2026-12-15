@@ -11,12 +11,15 @@
     "db:migrate": "node --env-file-if-exists=.env.local --import tsx scripts/migrate.ts",
     "test:e2e": "playwright test",
     "test:local": "node scripts/test-local.mjs",
-    "preview:local": "node scripts/preview-local.mjs"
+    "preview:local": "node scripts/preview-local.mjs",
+    "predev": "node scripts/copy-pdf-assets.mjs",
+    "prebuild": "node scripts/copy-pdf-assets.mjs"
   },
   "type": "module",
   "dependencies": {
     "better-auth": "^1.7.30",
     "next": "^16.5.1",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

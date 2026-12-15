@@ -194,7 +194,7 @@ export function GameRoom({ id, host }: { id: string; host: boolean }) {
             <section className="panel padded live-stage" data-question={Boolean(view.slide && phase !== 'leaderboard') || undefined}>
               {phase === 'leaderboard' ? <><h2>Leaderboard</h2><Leaderboard board={view.board} /></> : view.slide && <>
                 <div key={view.slide.id} className="live-question" data-preview={preview || undefined}>
-                  <SlideContent slide={view.slide} />
+                  <SlideContent slide={view.slide} imageEndpoint={path + '/pdf-pages'} />
                   {preview && <p className="preview-status" role="status">Read the question. Answers are coming up.</p>}
                 </div>
                 {!preview && <div className="live-answers">

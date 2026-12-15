@@ -1,7 +1,8 @@
 import type { PoolClient } from 'pg';
 import { database, transaction } from './db';
 import { Problem } from './http';
-import { quizProblem, type Quiz, type QuizInput, type QuizSummary } from './model';
+import { requireOwnedPdfPages } from './pdf-pages';
+import { pdfPageId, quizProblem, type Quiz, type QuizInput, type QuizSummary } from './model';
 
 const fields = 'id, title, theme, speed_scoring AS "speedScoring", draft, revision';
 
@@ -50,6 +51,8 @@ export async function saveQuiz(owner: string, id: string, quiz: QuizInput) {
       await readQuiz(owner, id, client);
       throw new Problem(409, 'This quiz changed in another tab. Reopen it to load the saved version.');
     }
+    const pdfPages = new Set(quiz.slides.map((slide) => pdfPageId(slide.image)).filter((id) => id !== null));
+    await requireOwnedPdfPages(owner, [...pdfPages], client);
     await client.query('DELETE FROM questions WHERE quiz_id = $1', [id]);
     await client.query(`
       INSERT INTO questions (quiz_id, id, position, slide)

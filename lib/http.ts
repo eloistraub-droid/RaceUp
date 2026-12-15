@@ -18,26 +18,29 @@ export function sameOrigin(request: Request) {
   const base = process.env.BETTER_AUTH_URL;
   if (!origin || !base || origin !== new URL(base).origin) throw new Problem(403, 'The request must come from RaceUp.');
 }
-export async function payload<T>(request: Request, schema: z.ZodType<T>) {
-  if (!request.headers.get('content-type')?.startsWith('application/json')) throw new Problem(415, 'Send JSON.');
-  if (!request.body) throw new Problem(400, 'A JSON body is required.');
+export async function readBody(request: Request, maxBytes: number) {
+  if (!request.body) throw new Problem(400, 'A request body is required.');
   const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let text = '';
+  const chunks: Uint8Array[] = [];
   let total = 0;
   try {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > 350_000) {
+      if (total > maxBytes) {
         await reader.cancel();
         throw new Problem(413, 'This request is too large.');
       }
-      text += decoder.decode(value, { stream: true });
+      chunks.push(value);
     }
-    text += decoder.decode();
+    return Buffer.concat(chunks, total);
   } finally { reader.releaseLock(); }
+}
+
+export async function payload<T>(request: Request, schema: z.ZodType<T>) {
+  if (!request.headers.get('content-type')?.startsWith('application/json')) throw new Problem(415, 'Send JSON.');
+  const text = new TextDecoder().decode(await readBody(request, 350_000));
   let decoded: unknown;
   try { decoded = JSON.parse(text); } catch { throw new Problem(400, 'Send valid JSON.'); }
   const result = schema.safeParse(decoded);

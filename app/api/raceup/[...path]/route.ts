@@ -2,9 +2,10 @@ import { z } from 'zod';
 import { database } from '../../../../lib/db';
 import { NextRequest } from 'next/server';
 import { failed, payload, Problem, response, sameOrigin, teacher, uuid } from '../../../../lib/http';
-import { control, createGame, history, joinGame, limit, playerCookie, report, snapshot, submit } from '../../../../lib/games';
+import { control, createGame, gamePdfPage, history, joinGame, limit, playerCookie, report, snapshot, submit } from '../../../../lib/games';
 import { liveResponse } from '../../../../lib/live';
 import { hostSchema, joinSchema, quizSchema, responseSchema } from '../../../../lib/model';
+import { readPdfPage, savePdfPage } from '../../../../lib/pdf-pages';
 import { deleteQuiz, newQuiz, quizList, readQuiz, saveQuiz } from '../../../../lib/quizzes';
 
 export const runtime = 'nodejs';
@@ -34,10 +35,20 @@ async function handle(request: NextRequest, context: Context) {
       'Set-Cookie': `${playerCookie}=${token}; Path=/api/raceup/play/${id}; HttpOnly; SameSite=Lax; Max-Age=86400${secure}`,
     });
   }
-  if (area === 'play' && path.length >= 2 && path.length <= 3) {
+  if (area === 'pdf-pages' && path.length <= 2) {
+    const owner = await teacher(request);
+    if (path.length === 1 && method === 'POST') {
+      await limit('pdf-page', owner, 20);
+      return response(await savePdfPage(owner, request), 201);
+    }
+    if (path.length === 2 && method === 'GET') return readPdfPage(owner, uuid(rawId));
+  }
+  if (area === 'play' && path.length >= 2 && path.length <= 4) {
     const token = request.cookies.get(playerCookie)?.value;
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Problem(401, 'Join the game to reserve a seat.');
     const id = uuid(rawId);
+    if (path.length === 4 && operation === 'pdf-pages' && method === 'GET') return gamePdfPage(id, uuid(path[3]), { token });
+    if (path.length === 4) throw new Problem(404, 'This page could not be found.');
     if (path.length === 2 && method === 'GET') return response(await snapshot(id, { token }));
     if (operation === 'events' && method === 'GET') return liveResponse(request, id, { token });
     if (operation === 'answer' && method === 'POST') {
@@ -68,11 +79,13 @@ async function handle(request: NextRequest, context: Context) {
       if (operation === 'host' && method === 'POST') return response(await createGame(owner, id), 201);
     }
   }
-  if (area === 'host' && path.length <= 3) {
+  if (area === 'host' && path.length <= 4) {
     const owner = await teacher(request);
     if (path.length === 1 && method === 'GET') return response(await history(owner));
     if (path.length >= 2) {
       const id = uuid(rawId);
+      if (path.length === 4 && operation === 'pdf-pages' && method === 'GET') return gamePdfPage(id, uuid(path[3]), { owner });
+      if (path.length === 4) throw new Problem(404, 'This page could not be found.');
       if (path.length === 2 && method === 'GET') return response(await snapshot(id, { owner }));
       if (operation === 'events' && method === 'GET') return liveResponse(request, id, { owner });
       if (operation === 'report' && method === 'GET') return response(await report(owner, id));

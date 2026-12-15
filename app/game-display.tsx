@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { PublicSlide, Rank } from '../lib/model';
-import { typeLabels } from '../lib/model';
+import { pdfPageId, typeLabels } from '../lib/model';
 
 export function Bars({ labels, counts, total }: { labels: string[]; counts: number[]; total: number }) {
   return <div className="bars">
@@ -27,11 +27,19 @@ export function Podium({ board }: { board: Rank[] }) {
     <p className="podium-rank">{entry.rank}</p><h3>{entry.nickname}</h3><p>{entry.points.toLocaleString()} pts</p>
   </article>)}</div>;
 }
-export function SlideContent({ slide }: { slide: PublicSlide }) {
+export function SlideImage({ image, endpoint = '/api/raceup/pdf-pages', alt }: {
+  image: string; endpoint?: string; alt: string;
+}) {
+  if (!image) return null;
+  const id = pdfPageId(image);
+  return <img className="slide-image" src={id ? `${endpoint}/${id}` : image} referrerPolicy="no-referrer" alt={alt} />;
+}
+
+export function SlideContent({ slide, imageEndpoint }: { slide: PublicSlide; imageEndpoint?: string }) {
   return <div className="slide-content" style={slide.accent ? { '--slide-accent': slide.accent } as CSSProperties : undefined}>
     <p className="eyebrow">{typeLabels[slide.type]}</p><h2>{slide.title || 'Untitled slide'}</h2>
     {slide.description && <p className="description">{slide.description}</p>}
-    {slide.image && <img className="slide-image" src={slide.image} referrerPolicy="no-referrer" alt="" />}
+    <SlideImage image={slide.image} endpoint={imageEndpoint} alt={pdfPageId(slide.image) ? `PDF page for ${slide.title || 'this slide'}` : ''} />
   </div>;
 }
 export function DisplayChoices({ slide }: { slide: PublicSlide }) {

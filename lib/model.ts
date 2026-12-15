@@ -7,10 +7,20 @@ export const typeLabels: Record<(typeof questionTypes)[number], string> = {
   short: 'Short answer', multiple: 'Multiple select', info: 'Information',
 };
 
+const pdfPagePrefix = 'pdf-page:';
+export const pdfPageMaxBytes = 600_000;
+
+export function pdfPageId(value: string) {
+  if (!value.startsWith(pdfPagePrefix)) return null;
+  const id = value.slice(pdfPagePrefix.length);
+  return z.uuid().safeParse(id).success ? id : null;
+}
+export const pdfPageReference = (id: string) => pdfPagePrefix + id;
+
 const imageUrl = z.string().max(1200).refine((value) => {
-  if (!value) return true;
+  if (!value || pdfPageId(value)) return true;
   try { return new URL(value).protocol === 'https:'; } catch { return false; }
-}, 'Use an HTTPS image URL.');
+}, 'Choose a valid PDF page.');
 export const slideSchema = z.object({
   id: z.uuid(),
   type: z.enum(questionTypes),

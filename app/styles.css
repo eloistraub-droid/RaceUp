@@ -228,3 +228,16 @@ legend { margin-bottom: .55rem; }
 @media (prefers-reduced-motion: reduce) {
   .live-stage[data-question]::before { animation: none; }
 }
+
+.pdf-slide-image, .pdf-attached { display: grid; gap: 10px; min-width: 0; }
+.pdf-page-controls { align-items: end; }
+.pdf-page-controls input { max-width: 10rem; }
+.pdf-page-thumbnail, .pdf-attached .slide-image {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.pdf-attached .button { justify-self: start; }
