@@ -14,6 +14,7 @@ Verify that teachers can build and run quizzes, students can participate from in
 | Mobile homepage and accessibility | The 390 px layout fits without horizontal scrolling. Skip link receives keyboard focus. axe reports no WCAG A/AA violations in both tested modes. | Pass |
 | Teacher and quiz library | Sign-up and login work with a valid password. Mismatch and short passwords are rejected. Autosave survives refresh and teachers can reorder, publish, duplicate and delete quizzes. | Pass |
 | Live game and voting | A separate mobile-sized browser joins by code, receives each transition without manual reload, pauses and resumes, rejects repeat submissions, restores the seat after refresh, receives points, updates vote bars, closes on deadline, and receives the podium. | Pass |
+| Host lobby arrivals | A joining student appears live below the QR code and teacher controls, using a pop-in animation. The host layout fits at 390 px. | Pass |
 | Saved game report | The teacher can see a scored answer and points after the competition. The anonymous poll exposes aggregates without displaying each participant's choice. | Pass |
 | Concurrent game and role isolation | Two teachers get distinct codes. Teacher and student requests remain scoped to their own quizzes and game; a removed student cannot reopen the seat. | Pass |
 | Database migrations | The PostgreSQL migration runs on a fresh database, then safely runs a second time. | Pass |

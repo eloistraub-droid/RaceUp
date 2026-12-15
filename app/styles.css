@@ -133,9 +133,41 @@ legend { margin-bottom: .55rem; }
 .slide-fields .section-heading { margin-bottom: 0; }.choices { display: grid; gap: 7px; }.choices .button { justify-self: start; }.choice-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }.choice-row .check { min-height: 46px; }
 .room { min-height: calc(100vh - 74px); background: radial-gradient(ellipse at 45% -15%, color-mix(in srgb, var(--theme) 26%, var(--bg)), var(--bg) 55%); }
 .connection { color: var(--muted); }.room-heading { margin-bottom: 20px; }.score-chip { padding: 9px 15px; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; display: grid; }.score-chip span { color: var(--muted); font-size: .82rem; }
-.lobby-grid, .live-grid, .results-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 17px; }
-.ticket { display: grid; justify-items: center; gap: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 23px 9px; text-align: center; }.ticket p { margin: 0; color: var(--muted); }.ticket img { border-radius: 9px; }.ticket a, .ticket > span { font-size: .86rem; }
-.game-code { font-size: clamp(2rem, 6vw, 4.1rem); letter-spacing: .15em; font-variant-numeric: tabular-nums; margin-right: -.15em; }.lobby-players ul, .response-list { list-style: none; padding: 0; }.lobby-players li, .response-list li { display: flex; gap: 12px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }.lobby-players small { color: var(--muted); }.lobby-players .actions { margin-top: 15px; }
+.live-grid, .results-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 17px; }
+.lobby-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 17px; }
+.lobby-controls { align-content: center; }
+.ticket {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: clamp(10px, 2vw, 20px);
+}
+.ticket-info { display: grid; gap: 7px; min-width: 0; }
+.ticket p { margin: 0; color: var(--muted); }
+.ticket img { width: clamp(98px, 15vw, 158px); height: auto; border-radius: 9px; }
+.ticket a, .ticket-info > span { font-size: .86rem; }
+.ticket-info > span:empty { position: absolute; }
+.game-code { font-size: clamp(1.5rem, 5vw, 3.6rem); letter-spacing: .13em; line-height: 1.04; font-variant-numeric: tabular-nums; }
+.lobby-players { grid-column: 1 / -1; min-height: 125px; text-align: center; }
+.lobby-player-list {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+  list-style: none; margin: 16px 0 0; padding: 0;
+}
+.lobby-player {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 100%;
+  min-height: 52px; padding: 5px 5px 5px 16px; border: 1px solid var(--theme); border-radius: 15px;
+  background: color-mix(in srgb, var(--theme) 17%, var(--surface));
+  animation: lobby-player-pop 430ms cubic-bezier(.2, .8, .3, 1) both;
+}
+.lobby-player-name { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.lobby-player-name strong { font-size: clamp(1rem, 2vw, 1.3rem); }
+.lobby-player-name small { color: var(--muted); }
+.lobby-remove { min-width: 42px; min-height: 42px; flex: none; background: transparent; color: var(--danger); }
+@keyframes lobby-player-pop {
+  0% { opacity: 0; transform: translateY(24px) scale(.76); }
+  65% { opacity: 1; transform: translateY(-4px) scale(1.08); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.response-list { list-style: none; padding: 0; }
+.response-list li { display: flex; gap: 12px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
 .waiting-ring { display: inline-block; border: 6px solid var(--line); border-top-color: var(--violet); width: 48px; height: 48px; border-radius: 50%; margin-bottom: 14px; animation: rotate 2s linear infinite; }@keyframes rotate { to { transform: rotate(360deg); } }
 .player-layout { max-width: 820px; margin-inline: auto; }.timer { margin-bottom: 15px; color: var(--muted); }.timer > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }.timer strong { font-size: 1.4rem; color: var(--ink); font-variant-numeric: tabular-nums; }.timer-track, .bar-track { height: 9px; border-radius: 30px; overflow: hidden; background: var(--surface); }.timer-track i, .bar-track i { display: block; height: 100%; width: var(--amount); border-radius: inherit; background: var(--theme); transition: width .18s linear; }
 .slide-content { padding: 18px; border: 1px solid color-mix(in srgb, var(--slide-accent, var(--theme)) 75%, var(--line)); border-radius: 14px; background: linear-gradient(115deg, color-mix(in srgb, var(--slide-accent, var(--theme)) 17%, var(--panel)), var(--panel)); margin-bottom: 16px; overflow-wrap: anywhere; }.slide-content h2 { font-size: clamp(1.55rem, 4vw, 2.55rem); }.slide-content .description { white-space: pre-wrap; }.slide-image { display: block; max-width: 100%; max-height: 350px; border-radius: 9px; object-fit: contain; }

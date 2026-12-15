@@ -49,14 +49,19 @@ function JoinTicket({ code }: { code: string }) {
     return () => { disposed = true; };
   }, [code]);
   return <div className="ticket">
-    <p>Game code</p><strong className="game-code" data-testid="game-code">{code}</strong>
+    <div className="ticket-info">
+      <p>Game code</p>
+      <strong className="game-code" data-testid="game-code">{code}</strong>
+      <div className="actions">
+        <button className="button small outline" onClick={async () => {
+          try { await navigator.clipboard.writeText(url); setFeedback('Join link copied.'); }
+          catch { setFeedback('Share the game code or use the join link.'); }
+        }}>Copy join link</button>
+        {url && <a href={url}>Open student join link</a>}
+      </div>
+      <span role="status">{feedback}</span>
+    </div>
     {qr && <img src={qr} width={158} height={158} alt="QR code for joining this game" />}
-    <button className="button outline" onClick={async () => {
-      try { await navigator.clipboard.writeText(url); setFeedback('Join link copied.'); }
-      catch { setFeedback('Share the game code or use the join link.'); }
-    }}>Copy join link</button>
-    {url && <a href={url}>Open student join link</a>}
-    <span role="status">{feedback}</span>
   </div>;
 }
 
@@ -151,12 +156,21 @@ export function GameRoom({ id, host }: { id: string; host: boolean }) {
           </div>
           {phase === 'lobby' ? host ? <div className="lobby-grid">
             <section className="panel padded"><h2>Join this race</h2>{view.code && <JoinTicket code={view.code} />}</section>
-            <section className="panel padded lobby-players"><h2>Waiting lobby</h2><p className="muted" role="status">{view.connected} connected · {view.participantCount} joined</p>
-              {view.participants?.length ? <ul>{view.participants.map((player) => <li key={player.id}>
-                <span>{player.nickname} {!player.online && <small>Offline</small>}</span><button className="button small danger" disabled={busy} onClick={() => act('remove', player.id)}>Remove<span className="sr-only"> {player.nickname}</span></button>
-              </li>)}</ul> : <p>Share the code or QR to invite players.</p>}
+            <section className="panel padded lobby-controls">
+              <h2>Waiting lobby</h2>
+              <p className="muted" role="status">{view.connected} connected · {view.participantCount} joined</p>
               <div className="actions"><button className="button primary" disabled={busy} onClick={() => act('start')}>Start game <span aria-hidden="true">→</span></button>
                 <button className="button danger" disabled={busy} onClick={() => { if (confirm('End this competition?')) void act('end'); }}>End game</button></div>
+            </section>
+            <section className="panel padded lobby-players" aria-labelledby="lobby-players-heading">
+              <h2 id="lobby-players-heading">Players</h2>
+              {view.participants?.length ? <ul className="lobby-player-list" role="list">
+                {view.participants.map((player) => <li className="lobby-player" key={player.id}>
+                  <div className="lobby-player-name"><strong>{player.nickname}</strong>{!player.online && <small>Offline</small>}</div>
+                  <button className="icon-button lobby-remove" aria-label={`Remove ${player.nickname}`} title="Remove player"
+                    disabled={busy} onClick={() => act('remove', player.id)}>×</button>
+                </li>)}
+              </ul> : <p className="muted">Player names will appear here as they join.</p>}
             </section>
           </div> : <section className="panel empty waiting"><span className="waiting-ring" aria-hidden="true" /><h2>You’re in, {view.me?.nickname}!</h2><p>Waiting for your teacher to start the race.</p></section>
           : phase === 'finished' ? <section className="panel padded final"><h2>Final results</h2><Podium board={view.board} /><Leaderboard board={view.board} />

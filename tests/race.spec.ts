@@ -117,6 +117,16 @@ test('isolated host and mobile player sync over SSE and save scores and anonymou
   const player = await playerContext.newPage();
   await join(player, code, 'Nova');
   await expect(page.getByText('1 connected · 1 joined')).toBeVisible();
+  const roster = page.getByRole('region', { name: 'Players' });
+  const nickname = roster.getByRole('listitem').filter({ hasText: 'Nova' });
+  await expect(nickname).toBeVisible();
+  await expect(nickname).toHaveCSS('animation-name', 'lobby-player-pop');
+  const rosterBox = await roster.boundingBox();
+  const startBox = await page.getByRole('button', { name: 'Start game' }).boundingBox();
+  const qrBox = await page.getByRole('img', { name: 'QR code for joining this game' }).boundingBox();
+  expect(rosterBox!.y).toBeGreaterThan(Math.max(startBox!.y + startBox!.height, qrBox!.y + qrBox!.height));
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('button', { name: 'Start game' }).click();
   await expect(player.getByRole('heading', { name: 'What is 2 + 2?' })).toBeVisible({ timeout: 2500 });
   const playerPath = `${api}/play/${game.id}`;
