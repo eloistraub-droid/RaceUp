@@ -2,7 +2,9 @@
 
 RaceUp is a live classroom competition app. Teachers build and host quizzes, polls, and presentations. Students join from a web browser using a six-character code and nickname. The goal is to give a teacher immediate feedback on how the class is doing and give students an accessible way to participate.
 
-**Public HTTPS URL** — Pending the GitHub repository and production deploy.
+**Public HTTPS URL** — [raceup.vercel.app](https://raceup.vercel.app)
+
+**Source** — [eloistraub-droid/RaceUp](https://github.com/eloistraub-droid/RaceUp)
 
 ## Features
 

@@ -10,7 +10,8 @@
 | 4 | Teacher lobby and QR, participant sessions, controls, live synchronization and timers | Implemented |
 | 5 | Server scoring, results charts, leaderboard, podium and durable history | Implemented |
 | 6 | Unit and browser checks, deployment workflow, and internal test records | Implemented |
-| 7 | Connect GitHub and production PostgreSQL, deploy over HTTPS, verify reset email and test on two physical devices | Pending GitHub repository, production configuration and device access |
+| 7 | Public HTTPS release and production PostgreSQL | Deployed to raceup.vercel.app with a dedicated PostgreSQL database |
+| 8 | Link GitHub to Vercel for automated releases, verify reset email and test on two physical devices | Pending account link, email configuration and device access |
 
 ## Front end and back end
 

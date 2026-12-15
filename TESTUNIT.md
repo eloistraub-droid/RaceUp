@@ -28,7 +28,7 @@ Six unit tests and four Playwright tests run against the production build. The b
 
 ## Physical devices and production
 
-Two physical devices are required by the brief. The automated verification used separate browser contexts on one computer. Production HTTPS and password reset email delivery also require the configured deployment.
+Two physical devices are required by the brief. The automated verification used separate browser contexts on one computer. The public production smoke test passed at raceup.vercel.app. It used a disposable account to verify teacher registration, live SSE updates on a separate student session, answering, scoring, and the saved report against the production PostgreSQL database. Password reset email delivery and testing with two physical devices are still pending.
 
 1. On a computer, sign in as a teacher, open a published quiz with a scored question and a poll, and choose Host game.
 2. On a separate phone or tablet, scan the QR code and join with a nickname. Check that the host count updates.
