@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 const api = '/api/raceup';
-import { freshSlide, type Quiz, type View } from '../lib/model';
+import { freshSlide, type Quiz, type Slide, type View } from '../lib/model';
 
 const origin = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000';
 const headers = { origin };
@@ -21,14 +21,14 @@ async function signup(page: Page) {
   return email;
 }
 
-async function seed(request: APIRequestContext, title: string) {
+async function seed(request: APIRequestContext, title: string, selectedSlides?: Slide[]) {
   const created = await request.post(api + '/quizzes', { headers, data: { title } });
   expect(created.status()).toBe(201);
   const quiz: Quiz = await created.json();
   const score = { ...freshSlide(), title: 'What is 2 + 2?', choices: ['4', '5'], correct: [0], seconds: 30, points: 400, explanation: 'Two plus two equals four.' };
   const poll = { ...freshSlide('poll'), title: 'Favorite season?', choices: ['Spring', 'Fall'], liveResults: true, anonymous: true };
   const timer = { ...freshSlide('true-false'), title: 'Lightning round', seconds: 5, correct: [0] };
-  const slides = [score, poll, timer];
+  const slides = selectedSlides ?? [score, poll, timer];
   expect((await request.put(`${api}/quizzes/${quiz.id}`, { headers, data: { ...quiz, slides, draft: false } })).ok()).toBeTruthy();
   const hosting = await request.post(`${api}/quizzes/${quiz.id}/host`, { headers, data: {} });
   expect(hosting.status()).toBe(201);
@@ -129,6 +129,8 @@ test('isolated host and mobile player sync over SSE and save scores and anonymou
   expect(rosterBox!.y).toBeGreaterThan(Math.max(startBox!.y + startBox!.height, qrBox!.y + qrBox!.height));
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const quiet = await browser.newContext({ baseURL: origin });
+  expect((await quiet.request.post(api + '/join', { headers, data: { code, nickname: 'Quiet guest' } })).status()).toBe(201);
   await page.getByRole('button', { name: 'Start game' }).click();
   await expect(player.getByRole('heading', { name: 'What is 2 + 2?' })).toBeVisible({ timeout: 2500 });
   const playerPath = `${api}/play/${game.id}`;
@@ -171,6 +173,7 @@ test('isolated host and mobile player sync over SSE and save scores and anonymou
   await expect(page.getByText('4 · 400 pts')).toBeVisible();
   await expect(page.getByText('Anonymous poll', { exact: true })).toBeVisible();
   await playerContext.close();
+  await quiet.close();
 });
 
 test('parallel games and permission boundaries keep quizzes and players isolated', async ({ browser, page }) => {
@@ -270,4 +273,42 @@ test('teacher can choose a PDF page and show the saved page to students', async 
   expect(color[2]).toBeGreaterThan(240);
   expect(color[0]).toBeLessThan(15);
   await studentContext.close();
+});
+
+test('the last answer closes the timer and advances through the final results', async ({ browser, page }) => {
+  test.setTimeout(60_000);
+  await signup(page);
+  const questions = ['First timed question', 'Last timed question'].map((title) => ({
+    ...freshSlide('true-false'), title, correct: [0], seconds: 30,
+  }));
+  const { game } = await seed(page.request, 'Auto advance race', questions);
+  await page.goto('/host/' + game.id);
+  const code = await page.getByTestId('game-code').innerText();
+  const contexts = await Promise.all([
+    browser.newContext({ baseURL: origin }),
+    browser.newContext({ baseURL: origin }),
+  ]);
+  try {
+    const [first, second] = await Promise.all(contexts.map((context) => context.newPage()));
+    await Promise.all([join(first, code, 'Sky'), join(second, code, 'River')]);
+    await page.getByRole('button', { name: 'Start game' }).click();
+    await first.getByRole('button', { name: 'True', exact: true }).click({ timeout: 12_000 });
+    await expect(first.getByText('Answer locked in.')).toBeVisible();
+    await expect(page.getByTestId('timer-value')).toBeVisible();
+    await second.getByRole('button', { name: 'False', exact: true }).click();
+    await expect(page.getByText('Everyone answered. Next slide starts shortly.')).toBeVisible();
+    await expect(page.getByTestId('timer-value')).toHaveCount(0);
+    await expect(second.getByText('Incorrect. +0 points')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Last timed question' })).toBeVisible({ timeout: 8500 });
+    await Promise.all([first, second].map((student) =>
+      student.getByRole('button', { name: 'True', exact: true }).click({ timeout: 12_000 })));
+    await expect(first.getByText('Everyone answered. Final results are next.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Final results' })).toBeVisible({ timeout: 8500 });
+    await expect(second.getByRole('heading', { name: 'Final results' })).toBeVisible();
+    const report = await page.request.get(`${api}/host/${game.id}/report`);
+    expect((await report.json()).board.map((player: { nickname: string; points: number }) =>
+      [player.nickname, player.points])).toEqual([['Sky', 2000], ['River', 1000]]);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
 });

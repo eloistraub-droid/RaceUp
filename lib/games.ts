@@ -11,13 +11,14 @@ import { gameCode, grade, leaderboard, phaseAt, publicSlide } from './rules';
 type Game = {
   id: string; code: string | null; title: string; theme: Theme; slides: Slide[]; position: number;
   owner_id: string; phase: Phase; speed_scoring: boolean; started_at: Date | null; deadline: Date | null;
-  remaining_ms: number | null; elapsed_ms: number; ended_at: Date | null;
+  remaining_ms: number | null; elapsed_ms: number; ended_at: Date | null; advance_at: Date | null;
 };
 type Player = { id: string; nickname: string; last_seen_at: Date; removed_at: Date | null };
 type StoredResponse = { participant_id: string; question_id: string; answer: Answer; correct: boolean | null; points: number };
 export type Viewer = { owner: string } | { token: string };
 
 const questionPreviewMs = 8_000;
+const resultsDisplayMs = 5_000;
 const presenceWindow = 28_000;
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 export const playerCookie = 'raceup_player';
@@ -91,6 +92,22 @@ export async function joinGame(code: string, nickname: string) {
   });
 }
 
+async function moveGameTo(client: PoolClient, game: Game, position: number, now: number) {
+  const slide = game.slides[position];
+  if (!slide) {
+    await client.query(`
+      UPDATE game_sessions SET phase='finished', code=NULL, ended_at=now(),
+        deadline=NULL, remaining_ms=NULL, advance_at=NULL WHERE id=$1`, [game.id]);
+    return;
+  }
+  const info = slide.type === 'info';
+  const opens = info ? now : now + questionPreviewMs;
+  await client.query(`
+    UPDATE game_sessions SET position=$2, phase=$3, started_at=$4,
+      deadline=$5, remaining_ms=NULL, elapsed_ms=0, advance_at=NULL WHERE id=$1`,
+  [game.id, position, info ? 'reveal' : 'question', new Date(opens), info ? null : new Date(opens + slide.seconds * 1000)]);
+}
+
 export async function control(owner: string, id: string, input: HostAction) {
   return transaction(async (client) => {
     const game = await ownedGame(client, id, owner, true);
@@ -103,18 +120,11 @@ export async function control(owner: string, id: string, input: HostAction) {
     }
     if (action === 'remove' && phase === 'lobby' && input.participantId) {
       await client.query('UPDATE participants SET removed_at=now() WHERE game_id=$1 AND id=$2', [id, input.participantId]);
-    } else if (action === 'end' ||
-               (action === 'next' && ['reveal', 'leaderboard'].includes(phase) && game.position === game.slides.length - 1)) {
-      await client.query("UPDATE game_sessions SET phase='finished', code=NULL, ended_at=now(), deadline=NULL, remaining_ms=NULL WHERE id=$1", [id]);
+    } else if (action === 'end') {
+      await moveGameTo(client, game, game.slides.length, now);
     } else if ((action === 'start' && phase === 'lobby') ||
               (action === 'next' && ['reveal', 'leaderboard'].includes(phase))) {
-      const position = action === 'start' ? 0 : game.position + 1;
-      const slide = game.slides[position];
-      const info = slide.type === 'info';
-      const opens = info ? now : now + questionPreviewMs;
-      await client.query(`
-        UPDATE game_sessions SET position=$2, phase=$3, started_at=$4, deadline=$5, remaining_ms=NULL, elapsed_ms=0 WHERE id=$1`,
-      [id, position, info ? 'reveal' : 'question', new Date(opens), info ? null : new Date(opens + slide.seconds * 1000)]);
+      await moveGameTo(client, game, action === 'start' ? 0 : game.position + 1, now);
     } else if (action === 'pause' && phase === 'question' && game.deadline && game.started_at && game.started_at.getTime() <= now) {
       await client.query("UPDATE game_sessions SET phase='paused', remaining_ms=$2, elapsed_ms=$3, deadline=NULL WHERE id=$1",
         [id, game.deadline.getTime() - now, game.elapsed_ms + now - game.started_at.getTime()]);
@@ -124,7 +134,7 @@ export async function control(owner: string, id: string, input: HostAction) {
     } else if (action === 'reveal' && ['question', 'paused'].includes(phase) && (game.started_at?.getTime() ?? now) <= now) {
       await client.query("UPDATE game_sessions SET phase='reveal', deadline=NULL, remaining_ms=NULL WHERE id=$1", [id]);
     } else if (action === 'leaderboard' && phase === 'reveal') {
-      await client.query("UPDATE game_sessions SET phase='leaderboard', deadline=NULL WHERE id=$1", [id]);
+      await client.query("UPDATE game_sessions SET phase='leaderboard', deadline=NULL, advance_at=NULL WHERE id=$1", [id]);
     } else {
       throw new Problem(409, 'That control is unavailable in this phase.');
     }
@@ -153,6 +163,18 @@ export async function submit(id: string, token: string, questionId: string, answ
     [id, player.id, slide.id, JSON.stringify(answer), result.correct, result.points]);
     if (!inserted.rowCount) throw new Problem(409, 'You already answered this question.');
     await client.query('UPDATE participants SET last_seen_at=now() WHERE game_id=$1 AND id=$2', [id, player.id]);
+    const { rows: [{ complete }] } = await client.query<{ complete: boolean }>(`
+      SELECT NOT EXISTS (
+        SELECT 1 FROM participants AS p
+        WHERE p.game_id=$1 AND p.removed_at IS NULL AND NOT EXISTS (
+          SELECT 1 FROM responses AS r WHERE r.game_id=p.game_id AND r.participant_id=p.id AND r.question_id=$2
+        )
+      ) AS complete`, [id, slide.id]);
+    if (complete) {
+      await client.query(`
+        UPDATE game_sessions SET phase='reveal', deadline=NULL, remaining_ms=NULL, advance_at=$2 WHERE id=$1`,
+      [id, new Date(Date.now() + resultsDisplayMs)]);
+    }
     await notify(client, id);
   });
 }
@@ -213,7 +235,7 @@ export async function gamePdfPage(id: string, pageId: string, viewer: Viewer) {
   });
 }
 
-export async function snapshot(id: string, viewer: Viewer): Promise<View> {
+async function readSnapshot(id: string, viewer: Viewer): Promise<View> {
   return transaction(async (client) => {
     await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const isHost = 'owner' in viewer;
@@ -233,7 +255,7 @@ export async function snapshot(id: string, viewer: Viewer): Promise<View> {
     }));
     const result: View = {
       id, phase, title: game.title, theme: game.theme, position: game.position, total: game.slides.length,
-      now, previewUntil, deadline: phase === 'question' ? deadline : null, remaining: game.remaining_ms,
+      now, previewUntil, advanceAt: game.advance_at?.getTime() ?? null, deadline: phase === 'question' ? deadline : null, remaining: game.remaining_ms,
       connected: participants.filter((player) => player.online).length, participantCount: participants.length,
       responses: isHost || closed || (slide?.type === 'poll' && slide.liveResults) ? current.length : 0,
       slide: slide ? publicSlide(previewUntil ? { ...slide, choices: [] } : slide, closed) : null,
@@ -252,6 +274,21 @@ export async function snapshot(id: string, viewer: Viewer): Promise<View> {
     if (slide && (closed || (slide.type === 'poll' && (isHost || slide.liveResults)))) result.tallies = tally(slide, current);
     return result;
   });
+}
+
+export async function snapshot(id: string, viewer: Viewer): Promise<View> {
+  const view = await readSnapshot(id, viewer);
+  if (!view.advanceAt || view.advanceAt > Date.now()) return view;
+  await transaction(async (client) => {
+    const game = 'owner' in viewer
+      ? await ownedGame(client, id, viewer.owner, true)
+      : await playerGame(client, id, viewer.token, true);
+    const now = Date.now();
+    if (!game.advance_at || game.advance_at.getTime() > now) return;
+    await moveGameTo(client, game, game.position + 1, now);
+    await notify(client, id);
+  });
+  return readSnapshot(id, viewer);
 }
 
 export async function history(owner: string) {

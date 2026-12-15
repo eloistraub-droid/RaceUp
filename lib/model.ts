@@ -77,7 +77,7 @@ export type View = {
   id: string; title: string; theme: Theme; phase: Phase; position: number; total: number;
   code?: string; participants?: { id: string; nickname: string; online: boolean }[];
   connected: number; participantCount: number; responses: number; now: number;
-  previewUntil?: number | null; deadline: number | null; remaining: number | null; slide: PublicSlide | null;
+  previewUntil?: number | null; advanceAt?: number | null; deadline: number | null; remaining: number | null; slide: PublicSlide | null;
   board: Rank[]; me?: Rank & { answered: boolean; answer?: Answer; earned?: number; correct?: boolean | null };
   tallies?: number[];
 };

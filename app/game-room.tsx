@@ -199,6 +199,9 @@ export function GameRoom({ id, host }: { id: string; host: boolean }) {
                 </div>
                 {!preview && <div className="live-answers">
                   <Timer key={view.slide.id} view={view} />
+                  {view.advanceAt && <p className="auto-advance-note" role="status">
+                    Everyone answered. {view.position + 1 === view.total ? 'Final results are next.' : 'Next slide starts shortly.'}
+                  </p>}
                   {host && <DisplayChoices slide={view.slide} />}
                   {host && phase === 'reveal' && view.slide.type === 'short' && <p>Accepted answers: {view.slide.accepted?.join(', ')}</p>}
                   {host && phase === 'reveal' && view.slide.explanation && <p>{view.slide.explanation}</p>}

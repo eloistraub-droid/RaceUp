@@ -241,3 +241,11 @@ legend { margin-bottom: .55rem; }
   border-radius: 8px;
 }
 .pdf-attached .button { justify-self: start; }
+.auto-advance-note {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-weight: 750;
+}

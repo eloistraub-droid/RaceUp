@@ -17,12 +17,13 @@ Verify that teachers can build and run quizzes, students can participate from in
 | Host lobby arrivals | A joining student appears live below the QR code and teacher controls, using a pop-in animation. The host layout fits at 390 px. | Pass |
 | Question pacing and submission | The host and student see the question preview before choices open. Early answers are rejected. A single tap saves the answer, the clock shows seconds, and the reveal marks the correct choice. | Pass |
 | PDF page images | The teacher can select the second page of a local PDF, see its preview, reopen the saved slide, and show the same page during a game. Students cannot use the editor image URL. | Pass |
+| Automatic advancement | A timed question stays open while a student has yet to answer. The final answer stops the clock and reveals results. Both screens advance automatically, including to final results after the last question. | Pass |
 | Saved game report | The teacher can see a scored answer and points after the competition. The anonymous poll exposes aggregates without displaying each participant's choice. | Pass |
 | Concurrent game and role isolation | Two teachers get distinct codes. Teacher and student requests remain scoped to their own quizzes and game; a removed student cannot reopen the seat. | Pass |
 | Database migrations | The PostgreSQL migration runs on a fresh database, then safely runs a second time. | Pass |
 | PostgreSQL restart | Counts of persisted teacher accounts, quizzes, finished games and responses are identical after a clean shutdown and restart. | Pass |
 
-Six unit tests and five Playwright tests run against the production build. The browser run used desktop Chrome for the host and a separate mobile-sized browser context for the student.
+Six unit tests and six Playwright tests run against the production build. The browser run used desktop Chrome for the host and a separate mobile-sized browser context for the student.
 
 ## Failed runs and fixes
 
