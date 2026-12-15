@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "git": {
-    "deploymentEnabled": false
-  }
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
+  "buildCommand": "npm test && npm run typecheck && npm run build && if [ \"$VERCEL_ENV\" = production ]; then npm run db:migrate; fi"
 }

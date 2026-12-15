@@ -54,13 +54,13 @@ With installed desktop Chrome, you can use `PLAYWRIGHT_CHANNEL=chrome npm run te
 
 ## Production
 
-1. Connect the RaceUp GitHub repository to a separate Next.js project in Vercel, using Node 24+ and a dedicated PostgreSQL database.
-2. Add the database URLs and Better Auth credentials to the production Vercel environment. Set `BETTER_AUTH_URL` to the assigned HTTPS domain. Configure the mail sender for password recovery.
-3. Set GitHub variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `RACEUP_PUBLIC_URL`, and `RACEUP_DEPLOY_ENABLED=true`. Add the production secrets `VERCEL_TOKEN`, `DATABASE_URL_UNPOOLED`, and `BETTER_AUTH_SECRET` using GitHub's production environment.
-4. Push to `main` through the repository workflow. The deploy job waits for tests, applies migrations and verifies the HTTPS app and database health. The repository disables Vercel's independent Git-triggered builds so deployments run through the test gate.
-5. Set the public URL at the top of this README and run the two-device walkthrough in [TESTUNIT.md](TESTUNIT.md).
+RaceUp uses a linked Vercel project and a dedicated PostgreSQL database. Each push to `main` triggers Vercel's deployment. The Vercel build runs unit tests, type checking, the production build, and database migrations before the release goes live. GitHub Actions also runs the complete browser suite against a separate test database.
 
-Deployment implementation follows [Vercel's GitHub Actions deployment guide](https://vercel.com/kb/guide/how-can-i-use-github-actions-with-vercel) and [streaming documentation](https://vercel.com/docs/functions/streaming-functions).
+For a new installation, link the GitHub repository to a Next.js project in Vercel with Node 24+. Set the production `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_SECRET`, and the assigned HTTPS `BETTER_AUTH_URL`. Configure a verified email sender for password recovery.
+
+Verify a deployment at the [public site](https://raceup.vercel.app) and its [database health endpoint](https://raceup.vercel.app/api/raceup/health). Follow the two-device walkthrough in [TESTUNIT.md](TESTUNIT.md).
+
+Deployment configuration follows [Vercel's Git branch settings](https://vercel.com/docs/project-configuration/git-configuration) and [streaming documentation](https://vercel.com/docs/functions/streaming-functions).
 
 ## Contributions
 

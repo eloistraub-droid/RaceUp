@@ -11,7 +11,8 @@
 | 5 | Server scoring, results charts, leaderboard, podium and durable history | Implemented |
 | 6 | Unit and browser checks, deployment workflow, and internal test records | Implemented |
 | 7 | Public HTTPS release and production PostgreSQL | Deployed to raceup.vercel.app with a dedicated PostgreSQL database |
-| 8 | Link GitHub to Vercel for automated releases, verify reset email and test on two physical devices | Pending account link, email configuration and device access |
+| 8 | Link GitHub to Vercel for automated releases from main | Configured |
+| 9 | Verify reset email and test on two physical devices | Pending email configuration and device access |
 
 ## Front end and back end
 
@@ -36,5 +37,5 @@ A room opens an EventSource request. A PostgreSQL transaction notifies the proce
 
 - Unit checks cover code format, scoring, deadline behavior, answer-key filtering, and leaderboard movement.
 - Browser checks use a real PostgreSQL instance and isolated teacher and student sessions. They cover accounts, quiz authoring, mobile accessibility, timing, polls, presence, refresh, reports and tenant isolation.
-- GitHub Actions runs type checks, migrations, build, unit tests, and browser tests. The release job then applies production migrations and deploys the verified commit.
+- GitHub Actions runs type checks, migrations, build, unit tests, and browser tests. Vercel builds commits on main and requires unit tests, type checking, build and production migrations to succeed before release.
 - The final acceptance check uses a physical teacher computer and phone or tablet against the public URL.
