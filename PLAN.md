@@ -31,7 +31,7 @@ The database constraints and transactional route logic enforce ownership, safe g
 
 ## Live communication
 
-A room opens an EventSource request. A PostgreSQL transaction notifies the process after commits that change game state. Each Node process listens on a direct PostgreSQL connection and writes only the authorized game view to the browser. Deadline callbacks close the student view even with no incoming answers. A heartbeat repairs missed notifications and updates presence; browsers reopen recycled streams automatically. On refresh, the scoped cookie restores the student's seat. In the host lobby, new names pop into the player area below the join details and controls. The runbook in README uses a host that supports streamed Node responses.
+A room opens an EventSource request. A PostgreSQL transaction notifies the process after commits that change game state. Each Node process listens on a direct PostgreSQL connection and writes only the authorized game view to the browser. The server gives each scored question or poll an eight-second preview before starting its answer timer. A scheduled update opens the choices on both screens, and the deadline closes the question even with no incoming answers. Single-choice answers lock in as soon as the student taps them. A heartbeat repairs missed notifications and updates presence; browsers reopen recycled streams automatically. On refresh, the scoped cookie restores the student's seat. In the host lobby, new names pop into the player area below the join details and controls. The runbook in README uses a host that supports streamed Node responses.
 
 ## Verification and release
 

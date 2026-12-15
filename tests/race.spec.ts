@@ -108,6 +108,7 @@ test('teacher account validation, login, autosave, reorder and library managemen
 });
 
 test('isolated host and mobile player sync over SSE and save scores and anonymous poll results', async ({ browser, page }) => {
+  test.setTimeout(60_000);
   await signup(page);
   const { game, slides } = await seed(page.request, 'Live classroom race');
   await page.goto('/host/' + game.id);
@@ -130,6 +131,10 @@ test('isolated host and mobile player sync over SSE and save scores and anonymou
   await page.getByRole('button', { name: 'Start game' }).click();
   await expect(player.getByRole('heading', { name: 'What is 2 + 2?' })).toBeVisible({ timeout: 2500 });
   const playerPath = `${api}/play/${game.id}`;
+  await expect(player.getByText('Read the question. Answers are coming up.')).toBeVisible();
+  await expect(player.getByRole('button', { name: '4', exact: true })).toHaveCount(0);
+  expect((await player.request.post(playerPath + '/answer', { headers, data: { questionId: slides[0].id, answer: [0] } })).status()).toBe(409);
+  await expect(player.getByTestId('timer-value')).toBeVisible({ timeout: 11_000 });
   const open: View = await (await player.request.get(playerPath)).json();
   expect(open.slide?.correct).toBeUndefined();
   expect(open.slide?.explanation).toBeUndefined();
@@ -138,25 +143,24 @@ test('isolated host and mobile player sync over SSE and save scores and anonymou
   expect((await player.request.post(playerPath + '/answer', { headers, data: { questionId: slides[0].id, answer: [0] } })).status()).toBe(409);
   await page.getByRole('button', { name: 'Resume' }).click();
   await player.getByRole('button', { name: '4', exact: true }).click();
-  await player.getByRole('button', { name: 'Submit answer' }).click();
   await expect(player.getByText('Answer locked in.')).toBeVisible();
   expect((await player.request.post(playerPath + '/answer', { headers, data: { questionId: slides[0].id, answer: [0] } })).status()).toBe(409);
   await player.reload();
   await expect(player.getByText('Answer locked in.')).toBeVisible();
   await page.getByRole('button', { name: 'Reveal answer' }).click();
   await expect(player.getByText('Correct! +400 points')).toBeVisible({ timeout: 2500 });
+  await expect(player.getByRole('button', { name: '4 ✓ Correct' })).toHaveAttribute('data-correct', 'true');
   await page.getByRole('button', { name: 'Show leaderboard' }).click();
   await expect(player.getByRole('heading', { name: 'Leaderboard' })).toBeVisible({ timeout: 2500 });
   await page.getByRole('button', { name: 'Next slide' }).click();
   await expect(player.getByRole('heading', { name: 'Favorite season?' })).toBeVisible({ timeout: 2500 });
-  await player.getByRole('button', { name: 'Spring', exact: true }).click();
-  await player.getByRole('button', { name: 'Submit answer' }).click();
+  await player.getByRole('button', { name: 'Spring', exact: true }).click({ timeout: 11_000 });
   await expect(page.getByText('1 · 100%')).toBeVisible({ timeout: 2500 });
   await expect(player.getByText('1 · 100%')).toBeVisible({ timeout: 2500 });
   await page.getByRole('button', { name: 'Close voting' }).click();
   await page.getByRole('button', { name: 'Next slide' }).click();
   await expect(player.getByRole('heading', { name: 'Lightning round' })).toBeVisible({ timeout: 2500 });
-  await expect(player.getByText('No answer submitted.')).toBeVisible({ timeout: 8000 });
+  await expect(player.getByText('No answer submitted.')).toBeVisible({ timeout: 16_000 });
   await page.getByRole('button', { name: 'Finish race' }).click();
   await expect(player.getByRole('heading', { name: 'Final results' })).toBeVisible({ timeout: 2500 });
   await expect(player.getByRole('heading', { name: 'Nova' })).toBeVisible();

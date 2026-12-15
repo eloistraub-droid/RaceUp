@@ -72,7 +72,8 @@ export function liveResponse(request: Request, id: string, viewer: Viewer) {
           }
           if (!stopped) {
             clearTimeout(expiry);
-            if (view.deadline) expiry = setTimeout(refresh, Math.max(30, view.deadline - Date.now() + 15));
+            const updateAt = view.previewUntil ?? view.deadline;
+            if (updateAt) expiry = setTimeout(refresh, Math.max(30, updateAt - Date.now() + 15));
           }
         } catch (error) {
           if (error instanceof Problem) {

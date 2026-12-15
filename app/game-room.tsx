@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import QRCode from 'qrcode';
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { Answer, HostAction, PublicSlide, View } from '../lib/model';
 import { Alert, api, message, request, Shell } from './common';
 import { Bars, DisplayChoices, Leaderboard, Podium, SlideContent } from './game-display';
@@ -80,8 +80,8 @@ function Timer({ view }: { view: View }) {
   const seconds = Math.min(Math.ceil(remaining / 1000), Math.ceil(total / 1000));
   return <div className="timer" role="timer" aria-label={view.phase === 'paused' ? `Paused with ${seconds} seconds left` : `${seconds} seconds left`}
     style={{ '--amount': `${Math.min(1, remaining / total) * 100}%` } as CSSProperties}>
-    <div><span>{view.phase === 'paused' ? 'Paused' : 'Time remaining'}</span><strong data-testid="timer-value">{seconds}s</strong></div>
     <div className="timer-track" aria-hidden="true"><i /></div>
+    <div className="timer-reading"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><strong data-testid="timer-value">{seconds}s</strong><span>{view.phase === 'paused' ? 'Paused' : 'Time remaining'}</span></div>
   </div>;
 }
 
@@ -89,6 +89,7 @@ function AnswerForm({ slide, view, send }: { slide: PublicSlide; view: View; sen
   const [selection, setSelection] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const answered = view.me?.answered || saved;
@@ -96,30 +97,43 @@ function AnswerForm({ slide, view, send }: { slide: PublicSlide; view: View; sen
   const answer = view.me?.answer;
   const choices = Array.isArray(answer) ? answer : selection;
   if (slide.type === 'info') return null;
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!active) return;
+  const needsConfirmation = slide.type === 'multiple' || slide.type === 'short';
+  async function submit(value: Answer) {
+    if (!active || pending.current) return;
+    pending.current = true;
     setBusy(true); setError('');
-    try { await send(slide.type === 'short' ? text : selection); setSaved(true); }
+    try { await send(value); setSaved(true); }
     catch (reason) { setError(message(reason)); }
-    finally { setBusy(false); }
+    finally { pending.current = false; setBusy(false); }
   }
-  return <form onSubmit={submit} className="answer-form">
+  function submitForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (slide.type === 'short' && text.trim()) void submit(text);
+    if (slide.type === 'multiple' && selection.length) void submit(selection);
+  }
+  return <form onSubmit={submitForm} className="answer-form">
     {slide.type === 'short' ? <label><span>Your answer</span><input maxLength={140} value={typeof answer === 'string' ? answer : text}
       disabled={!active} onChange={(event) => setText(event.target.value)} /></label>
       : <fieldset><legend>{slide.type === 'multiple' ? 'Select all that apply' : 'Choose one answer'}</legend><div className="answer-grid">
         {slide.choices.map((choice, index) => <button className="answer-choice" type="button" key={index} data-choice={index}
           data-correct={slide.correct?.includes(index) || undefined} aria-pressed={choices.includes(index)} disabled={!active}
-          onClick={() => setSelection((selected) => slide.type === 'multiple'
-            ? selected.includes(index) ? selected.filter((entry) => entry !== index) : [...selected, index] : [index])}>
-          <b aria-hidden="true">{String.fromCharCode(65 + index)}</b><span>{choice}</span>{slide.correct?.includes(index) && <strong>Correct</strong>}
+          data-incorrect={view.phase === 'reveal' && slide.type !== 'poll' && !slide.correct?.includes(index) && Array.isArray(answer) && answer.includes(index) || undefined}
+          onClick={() => {
+            if (slide.type === 'multiple') {
+              setSelection((selected) => selected.includes(index) ? selected.filter((entry) => entry !== index) : [...selected, index]);
+            } else {
+              setSelection([index]);
+              void submit([index]);
+            }
+          }}>
+          <b aria-hidden="true">{String.fromCharCode(65 + index)}</b><span>{choice}</span>{slide.correct?.includes(index) && <strong>✓ Correct</strong>}{view.phase === 'reveal' && slide.type !== 'poll' && !slide.correct?.includes(index) && Array.isArray(answer) && answer.includes(index) && <strong>× Incorrect</strong>}
         </button>)}
       </div></fieldset>}
     <Alert>{error}</Alert>
     {(view.phase === 'question' || view.phase === 'paused') && (answered
       ? <p className="answer-status" role="status">Answer locked in.</p>
-      : <button type="submit" className="button primary" disabled={!active || (slide.type === 'short' ? !text.trim() : !selection.length)}>
-        {busy ? 'Submitting…' : 'Submit answer'} <span aria-hidden="true">→</span></button>)}
+      : needsConfirmation && <button type="submit" className="button primary" disabled={!active || (slide.type === 'short' ? !text.trim() : !selection.length)}>
+        {busy ? 'Submitting…' : 'Lock in answer'} <span aria-hidden="true">→</span></button>)}
     {view.phase === 'reveal' && <>
       <p className="answer-status" role="status">{view.me?.earned === undefined ? 'No answer submitted.' : slide.type === 'poll' ? 'Vote recorded.'
         : view.me.correct ? `Correct! +${view.me.earned.toLocaleString()} points` : 'Incorrect. +0 points'}</p>
@@ -144,6 +158,7 @@ export function GameRoom({ id, host }: { id: string; host: boolean }) {
     finally { setBusy(false); }
   }
   const phase = view?.phase;
+  const preview = Boolean(view?.previewUntil);
   return <Shell nav={host ? <Link className="nav-text" href="/teacher">Teacher dashboard</Link> : <Link className="nav-text" href="/">Join a game</Link>}>
     <section className="room" data-theme={view?.theme}>
       <div className="wrap page-space">
@@ -176,30 +191,36 @@ export function GameRoom({ id, host }: { id: string; host: boolean }) {
           : phase === 'finished' ? <section className="panel padded final"><h2>Final results</h2><Podium board={view.board} /><Leaderboard board={view.board} />
             {host && <Link className="button primary" href={'/teacher/results/' + id}>Review saved results</Link>}</section>
           : <div className={host ? 'live-grid' : 'player-layout'}>
-            <section className="panel padded live-stage">
+            <section className="panel padded live-stage" data-question={Boolean(view.slide && phase !== 'leaderboard') || undefined}>
               {phase === 'leaderboard' ? <><h2>Leaderboard</h2><Leaderboard board={view.board} /></> : view.slide && <>
-                <Timer key={view.slide.id} view={view} /><SlideContent slide={view.slide} />
-                {host && <DisplayChoices slide={view.slide} />}
-                {host && phase === 'reveal' && view.slide.type === 'short' && <p>Accepted answers: {view.slide.accepted?.join(', ')}</p>}
-                {host && phase === 'reveal' && view.slide.explanation && <p>{view.slide.explanation}</p>}
-                {!host && <AnswerForm key={view.slide.id} slide={view.slide} view={view} send={async (answer) => {
-                  await request(path + '/answer', 'POST', { questionId: view.slide?.id, answer });
-                }} />}
-                {!host && view.tallies && view.slide.type === 'poll' && <section className="poll-results"><h3>Poll results</h3><p>{view.responses} votes from {view.participantCount} participants</p>
-                  <Bars labels={view.slide.choices} counts={view.tallies} total={view.responses} /></section>}
+                <div key={view.slide.id} className="live-question" data-preview={preview || undefined}>
+                  <SlideContent slide={view.slide} />
+                  {preview && <p className="preview-status" role="status">Read the question. Answers are coming up.</p>}
+                </div>
+                {!preview && <div className="live-answers">
+                  <Timer key={view.slide.id} view={view} />
+                  {host && <DisplayChoices slide={view.slide} />}
+                  {host && phase === 'reveal' && view.slide.type === 'short' && <p>Accepted answers: {view.slide.accepted?.join(', ')}</p>}
+                  {host && phase === 'reveal' && view.slide.explanation && <p>{view.slide.explanation}</p>}
+                  {!host && <AnswerForm key={view.slide.id} slide={view.slide} view={view} send={async (answer) => {
+                    await request(path + '/answer', 'POST', { questionId: view.slide?.id, answer });
+                  }} />}
+                  {!host && view.tallies && view.slide.type === 'poll' && <section className="poll-results"><h3>Poll results</h3><p>{view.responses} votes from {view.participantCount} participants</p>
+                    <Bars labels={view.slide.choices} counts={view.tallies} total={view.responses} /></section>}
+                </div>}
               </>}
             </section>
             {host && <section className="panel padded game-controls">
               <h2>Game controls</h2><p role="status" className="muted">{view.responses} of {view.participantCount} submitted · {view.connected} connected</p>
               <div className="actions">
-                {phase === 'question' && <button className="button outline" disabled={busy} onClick={() => act('pause')}>Pause</button>}
+                {phase === 'question' && !preview && <button className="button outline" disabled={busy} onClick={() => act('pause')}>Pause</button>}
                 {phase === 'paused' && <button className="button outline" disabled={busy} onClick={() => act('resume')}>Resume</button>}
-                {(phase === 'question' || phase === 'paused') && <button className="button primary" disabled={busy} onClick={() => act('reveal')}>{view.slide?.type === 'poll' ? 'Close voting' : 'Reveal answer'}</button>}
+                {((phase === 'question' && !preview) || phase === 'paused') && <button className="button primary" disabled={busy} onClick={() => act('reveal')}>{view.slide?.type === 'poll' ? 'Close voting' : 'Reveal answer'}</button>}
                 {phase === 'reveal' && <button className="button outline" disabled={busy} onClick={() => act('leaderboard')}>Show leaderboard</button>}
                 {(phase === 'reveal' || phase === 'leaderboard') && <button className="button primary" disabled={busy} onClick={() => act('next')}>{view.position + 1 === view.total ? 'Finish race' : 'Next slide'}</button>}
                 <button className="button danger" disabled={busy} onClick={() => { if (confirm('End this competition?')) void act('end'); }}>End game</button>
               </div>
-              {view.tallies && view.slide && view.slide.type !== 'info' && view.slide.type !== 'short' && <div className="poll-results">
+              {!preview && view.tallies && view.slide && view.slide.type !== 'info' && view.slide.type !== 'short' && <div className="poll-results">
                 <h3>{view.slide.type === 'poll' ? 'Poll results' : 'Answer breakdown'}</h3>
                 <Bars labels={view.slide.choices} counts={view.tallies} total={view.responses} />
               </div>}

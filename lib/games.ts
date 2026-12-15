@@ -16,6 +16,7 @@ type Player = { id: string; nickname: string; last_seen_at: Date; removed_at: Da
 type StoredResponse = { participant_id: string; question_id: string; answer: Answer; correct: boolean | null; points: number };
 export type Viewer = { owner: string } | { token: string };
 
+const questionPreviewMs = 8_000;
 const presenceWindow = 28_000;
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 export const playerCookie = 'raceup_player';
@@ -109,16 +110,17 @@ export async function control(owner: string, id: string, input: HostAction) {
       const position = action === 'start' ? 0 : game.position + 1;
       const slide = game.slides[position];
       const info = slide.type === 'info';
+      const opens = info ? now : now + questionPreviewMs;
       await client.query(`
         UPDATE game_sessions SET position=$2, phase=$3, started_at=$4, deadline=$5, remaining_ms=NULL, elapsed_ms=0 WHERE id=$1`,
-      [id, position, info ? 'reveal' : 'question', new Date(now), info ? null : new Date(now + slide.seconds * 1000)]);
-    } else if (action === 'pause' && phase === 'question' && game.deadline && game.started_at) {
+      [id, position, info ? 'reveal' : 'question', new Date(opens), info ? null : new Date(opens + slide.seconds * 1000)]);
+    } else if (action === 'pause' && phase === 'question' && game.deadline && game.started_at && game.started_at.getTime() <= now) {
       await client.query("UPDATE game_sessions SET phase='paused', remaining_ms=$2, elapsed_ms=$3, deadline=NULL WHERE id=$1",
         [id, game.deadline.getTime() - now, game.elapsed_ms + now - game.started_at.getTime()]);
     } else if (action === 'resume' && phase === 'paused' && game.remaining_ms !== null) {
       await client.query("UPDATE game_sessions SET phase='question', started_at=$2, deadline=$3, remaining_ms=NULL WHERE id=$1",
         [id, new Date(now), new Date(now + game.remaining_ms)]);
-    } else if (action === 'reveal' && ['question', 'paused'].includes(phase)) {
+    } else if (action === 'reveal' && ['question', 'paused'].includes(phase) && (game.started_at?.getTime() ?? now) <= now) {
       await client.query("UPDATE game_sessions SET phase='reveal', deadline=NULL, remaining_ms=NULL WHERE id=$1", [id]);
     } else if (action === 'leaderboard' && phase === 'reveal') {
       await client.query("UPDATE game_sessions SET phase='leaderboard', deadline=NULL WHERE id=$1", [id]);
@@ -140,6 +142,7 @@ export async function submit(id: string, token: string, questionId: string, answ
     if (phaseAt(game.phase, game.deadline?.getTime() ?? null, now) !== 'question' || slide.id !== questionId) {
       throw new Problem(409, 'This question is closed or paused.');
     }
+    if (game.started_at && game.started_at.getTime() > now) throw new Problem(409, 'Read the question first. Answers will open shortly.');
     const elapsed = game.elapsed_ms + now - (game.started_at?.getTime() ?? now);
     const result = grade(slide, answer, elapsed, game.speed_scoring);
     if (!result) throw new Problem(400, 'Select an allowed answer.');
@@ -206,6 +209,8 @@ export async function snapshot(id: string, viewer: Viewer): Promise<View> {
     const deadline = game.deadline?.getTime() ?? null;
     const phase = phaseAt(game.phase, deadline, now);
     const slide = phase === 'lobby' ? null : game.slides[game.position];
+    const starts = game.started_at?.getTime() ?? now;
+    const previewUntil = phase === 'question' && starts > now ? starts : null;
     const closed = ['reveal', 'leaderboard', 'finished'].includes(phase);
     const current = answers.filter((answer) => answer.question_id === slide?.id);
     const board = ranks(players, answers, slide, closed, phase === 'finished');
@@ -214,10 +219,10 @@ export async function snapshot(id: string, viewer: Viewer): Promise<View> {
     }));
     const result: View = {
       id, phase, title: game.title, theme: game.theme, position: game.position, total: game.slides.length,
-      now, deadline: phase === 'question' ? deadline : null, remaining: game.remaining_ms,
+      now, previewUntil, deadline: phase === 'question' ? deadline : null, remaining: game.remaining_ms,
       connected: participants.filter((player) => player.online).length, participantCount: participants.length,
       responses: isHost || closed || (slide?.type === 'poll' && slide.liveResults) ? current.length : 0,
-      slide: slide ? publicSlide(slide, closed) : null,
+      slide: slide ? publicSlide(previewUntil ? { ...slide, choices: [] } : slide, closed) : null,
       board: isHost || phase === 'leaderboard' || phase === 'finished' ? board : [],
     };
     if (isHost) {

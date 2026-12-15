@@ -189,3 +189,42 @@ legend { margin-bottom: .55rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 .preview-actions { margin-top: 16px; }
+
+.player-layout { max-width: 1050px; }
+.live-stage[data-question] { position: relative; isolation: isolate; overflow: hidden; }
+.live-stage[data-question]::before {
+  content: "";
+  position: absolute;
+  inset: -32%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 30% 35%, color-mix(in srgb, var(--theme) 26%, transparent), transparent 46%),
+    radial-gradient(ellipse at 76% 65%, color-mix(in srgb, var(--theme) 19%, transparent), transparent 42%);
+  animation: question-glow 13s ease-in-out infinite alternate;
+}
+@keyframes question-glow {
+  from { transform: translate(-5%, 2%) rotate(-8deg); }
+  to { transform: translate(7%, -5%) rotate(12deg); }
+}
+.live-question[data-preview] {
+  display: grid;
+  align-content: center;
+  min-height: clamp(230px, 48vh, 470px);
+  animation: question-pop 3s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes question-pop {
+  0% { opacity: 0; transform: translateY(24px) scale(.85); }
+  27% { opacity: 1; transform: translateY(-5px) scale(1.025); }
+  100% { opacity: 1; transform: none; }
+}
+.preview-status { text-align: center; color: var(--muted); }
+.live-stage .slide-content h2 { font-size: clamp(1.85rem, 4.8vw, 3.25rem); }
+.live-answers { animation: enter .4s both; }
+.live-stage .answer-choice { min-height: clamp(68px, 10vh, 100px); font-size: clamp(1.1rem, 2.3vw, 1.5rem); font-weight: 700; }
+.live-stage .answer-choice[data-correct] { background: #d3ff90; color: #15260b; border-color: #416920; box-shadow: inset 0 0 0 2px #416920; font-weight: 850; }
+.live-stage .answer-choice[data-incorrect] { background: #ffc3cd; color: #3c1520; border-color: #a22e4b; box-shadow: inset 0 0 0 2px #a22e4b; font-weight: 850; }
+.timer .timer-reading { display: flex; justify-content: center; align-items: center; gap: 9px; padding-top: 7px; }
+.timer-reading strong { font-size: 1.65rem; }
+@media (prefers-reduced-motion: reduce) {
+  .live-stage[data-question]::before { animation: none; }
+}
