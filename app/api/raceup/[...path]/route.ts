@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { database } from '../../../../lib/db';
 import { NextRequest } from 'next/server';
 import { failed, payload, Problem, response, sameOrigin, teacher, uuid } from '../../../../lib/http';
 import { control, createGame, history, joinGame, limit, playerCookie, report, snapshot, submit } from '../../../../lib/games';
@@ -20,7 +21,10 @@ async function handle(request: NextRequest, context: Context) {
   const [area, rawId, operation] = path;
   const method = request.method;
   if (method !== 'GET') sameOrigin(request);
-  if (path.length === 1 && area === 'health' && method === 'GET') return response({ status: 'ok' });
+  if (path.length === 1 && area === 'health' && method === 'GET') {
+    await database().query('SELECT 1 FROM game_sessions LIMIT 1');
+    return response({ status: 'ok' });
+  }
   if (path.length === 1 && area === 'join' && method === 'POST') {
     await limit('join', visitor(request), 120);
     const { code, nickname } = await payload(request, joinSchema);
